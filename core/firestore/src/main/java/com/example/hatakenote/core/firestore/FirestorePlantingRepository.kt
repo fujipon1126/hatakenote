@@ -204,6 +204,8 @@ class FirestorePlantingRepository @Inject constructor(
                     "updatedBy" to userId,
                 )
             ).await()
+            // 栽培が終わったので、未完了のリマインダーは不要
+            deleteReminders(farmId, plantingId, pendingOnly = true)
         } else {
             docRef.update(
                 mapOf(
@@ -225,6 +227,22 @@ class FirestorePlantingRepository @Inject constructor(
             .await()
 
         snapshot.documents.firstOrNull()?.reference?.delete()?.await()
+        deleteReminders(farmId, planting.id, pendingOnly = false)
+    }
+
+    private suspend fun deleteReminders(farmId: String, plantingId: Long, pendingOnly: Boolean) {
+        val reminders = firestore.collection("farms").document(farmId).collection("reminders")
+            .whereEqualTo("plantingId", plantingId)
+            .get()
+            .await()
+            .documents
+            .filter { !pendingOnly || it.getBoolean("isCompleted") != true }
+
+        if (reminders.isEmpty()) return
+
+        val batch = firestore.batch()
+        reminders.forEach { batch.delete(it.reference) }
+        batch.commit().await()
     }
 
     override suspend fun getPlotIdsForPlanting(plantingId: Long): List<Long> {

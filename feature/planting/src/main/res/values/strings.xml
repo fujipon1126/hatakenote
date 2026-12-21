@@ -49,6 +49,13 @@
     <string name="planting_warning">警告</string>
     <string name="planting_selected">選択済み</string>
 
+    <string name="planting_reminders">追肥の予定</string>
+    <string name="planting_reminder_date_format">%1$d/%2$d</string>
+    <string name="planting_reminder_days_later">%d日後</string>
+    <string name="planting_reminder_today">今日</string>
+    <string name="planting_reminder_days_ago">%d日前</string>
+    <string name="planting_reminder_completed">完了</string>
+
     <!-- Common -->
     <string name="save">保存</string>
     <string name="cancel">キャンセル</string>

@@ -1,5 +1,10 @@
 package com.example.hatakenote
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -14,6 +19,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -21,6 +28,7 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.hatakenote.core.data.worker.ReminderNotificationWorker
 import com.example.hatakenote.feature.auth.navigation.LoginRoute
 import com.example.hatakenote.feature.crop.navigation.CropListRoute
 import com.example.hatakenote.feature.farm.navigation.FarmSelectRoute
@@ -84,6 +92,10 @@ fun HatakeNoteApp(
         return
     }
 
+    if (uiState == MainUiState.Ready) {
+        NotificationPermissionEffect()
+    }
+
     // Determine if bottom navigation should be shown
     val shouldShowBottomBar = currentDestination?.let { destination ->
         // Hide bottom bar on login, farm select, and detail screens
@@ -128,6 +140,34 @@ fun HatakeNoteApp(
             startDestination = HomeRoute,
             webClientId = BuildConfig.FIREBASE_WEB_CLIENT_ID,
         )
+    }
+}
+
+/**
+ * リマインダー通知のため、Android 13以降で通知の許可を求める。
+ */
+@Composable
+private fun NotificationPermissionEffect() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            // 許可された時点で通知対象があればすぐ通知する
+            ReminderNotificationWorker.runOnce(context.applicationContext)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 }
 

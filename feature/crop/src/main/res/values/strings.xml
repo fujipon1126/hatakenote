@@ -37,6 +37,24 @@
     <string name="crop_detail_plots">区画: %s</string>
     <string name="crop_detail_photo_date">%1$d/%2$d/%3$d</string>
 
+    <!-- Fertilizer schedule -->
+    <string name="crop_schedule_title">追肥スケジュール</string>
+    <string name="crop_schedule_description">作付けを登録すると、この予定でリマインダーが作られます</string>
+    <string name="crop_schedule_empty">追肥スケジュールはありません</string>
+    <string name="crop_schedule_add">追加</string>
+    <string name="crop_schedule_add_title">追肥スケジュールを追加</string>
+    <string name="crop_schedule_edit_title">追肥スケジュールを編集</string>
+    <string name="crop_schedule_days_format">植え付けから%d日後</string>
+    <string name="crop_schedule_days">植え付けからの日数</string>
+    <string name="crop_schedule_days_suffix">日後</string>
+    <string name="crop_schedule_fertilizer">肥料</string>
+    <string name="crop_schedule_fertilizer_default">化成肥料</string>
+    <string name="crop_schedule_amount">量</string>
+    <string name="crop_schedule_amount_hint">例: 1㎡あたり30g程度</string>
+    <string name="crop_schedule_note">メモ（目安の合図など）</string>
+    <string name="crop_schedule_delete_title">追肥スケジュールを削除</string>
+    <string name="crop_schedule_delete_message">「植え付けから%d日後」の追肥を削除しますか？</string>
+
     <!-- Common -->
     <string name="save">保存</string>
     <string name="cancel">キャンセル</string>

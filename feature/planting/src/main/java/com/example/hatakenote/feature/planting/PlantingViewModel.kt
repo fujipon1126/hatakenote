@@ -11,6 +11,7 @@ import com.example.hatakenote.core.domain.model.Harvest
 import com.example.hatakenote.core.domain.model.Planting
 import com.example.hatakenote.core.domain.model.PlantingPhoto
 import com.example.hatakenote.core.domain.model.Plot
+import com.example.hatakenote.core.domain.model.Reminder
 import com.example.hatakenote.core.domain.model.belongsTo
 import com.example.hatakenote.core.domain.repository.CropFamilyRepository
 import com.example.hatakenote.core.domain.repository.CropRepository
@@ -19,6 +20,7 @@ import com.example.hatakenote.core.domain.repository.HarvestRepository
 import com.example.hatakenote.core.domain.repository.PlantingPhotoRepository
 import com.example.hatakenote.core.domain.repository.PlantingRepository
 import com.example.hatakenote.core.domain.repository.PlotRepository
+import com.example.hatakenote.core.domain.repository.ReminderRepository
 import com.example.hatakenote.core.domain.repository.ViewedEntityType
 import com.example.hatakenote.core.domain.usecase.CheckRotationCompatibilityUseCase
 import com.example.hatakenote.core.domain.usecase.GenerateRemindersUseCase
@@ -29,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 import kotlinx.datetime.LocalDate
@@ -59,6 +62,7 @@ data class PlantingUiState(
     val pendingPhotos: List<PendingPhotoMetadata> = emptyList(),
     val existingPlanting: Planting? = null,
     val harvests: List<Harvest> = emptyList(),
+    val reminders: List<Reminder> = emptyList(),
     val rotationWarnings: List<RotationWarning> = emptyList(),
     val showCropSelector: Boolean = false,
     val showPlotSelector: Boolean = false,
@@ -81,6 +85,7 @@ class PlantingViewModel @Inject constructor(
     private val plantingRepository: PlantingRepository,
     private val plantingPhotoRepository: PlantingPhotoRepository,
     private val harvestRepository: HarvestRepository,
+    private val reminderRepository: ReminderRepository,
     private val generateRemindersUseCase: GenerateRemindersUseCase,
     private val checkRotationCompatibilityUseCase: CheckRotationCompatibilityUseCase,
     private val entityLastViewedRepository: EntityLastViewedRepository,
@@ -98,6 +103,31 @@ class PlantingViewModel @Inject constructor(
         if (plantingId != null) {
             viewModelScope.launch {
                 entityLastViewedRepository.markViewed(ViewedEntityType.PLANTING, plantingId)
+            }
+            observeReminders(plantingId)
+        }
+    }
+
+    private fun observeReminders(plantingId: Long) {
+        viewModelScope.launch {
+            try {
+                reminderRepository.getByPlantingId(plantingId).collect { reminders ->
+                    _uiState.update { state ->
+                        state.copy(reminders = reminders.sortedBy { it.scheduledDate })
+                    }
+                }
+            } catch (e: Exception) {
+                // 追肥の予定が読めなくても、作付けの編集は続けられるようにする
+            }
+        }
+    }
+
+    fun setReminderCompleted(reminder: Reminder, completed: Boolean) {
+        viewModelScope.launch {
+            try {
+                reminderRepository.update(reminder.copy(isCompleted = completed))
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorMessage = "追肥の予定の更新に失敗しました") }
             }
         }
     }
@@ -342,6 +372,15 @@ class PlantingViewModel @Inject constructor(
                     )
                     plantingRepository.update(updatedPlanting, plotIds)
                     plantingIdResult = state.existingPlanting.id
+
+                    // 作物・植え付け日が変わった場合は追肥リマインダーを作り直す
+                    generateRemindersUseCase.regenerate(
+                        plantingId = plantingIdResult,
+                        cropId = crop.id,
+                        plantedDate = state.plantedDate,
+                        previousCropId = state.existingPlanting.cropId,
+                        previousPlantedDate = state.existingPlanting.plantedDate,
+                    )
                 } else {
                     // Create new planting
                     val newPlanting = Planting(

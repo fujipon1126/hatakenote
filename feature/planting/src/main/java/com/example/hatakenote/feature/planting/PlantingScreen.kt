@@ -104,6 +104,11 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
+import androidx.compose.material3.Checkbox
+import androidx.compose.ui.text.style.TextDecoration
+import kotlinx.datetime.daysUntil
+import com.example.hatakenote.core.domain.model.Reminder
+import androidx.compose.ui.draw.alpha
 import androidx.core.content.FileProvider
 import com.example.hatakenote.core.ui.component.FullScreenPhotoViewer
 import java.io.File
@@ -149,6 +154,7 @@ internal fun PlantingRoute(
         onShowHarvestDialog = viewModel::showHarvestDialog,
         onDismissHarvestDialog = viewModel::dismissHarvestDialog,
         onHarvest = { date, isFinal -> viewModel.harvest(date, isFinal) },
+        onReminderCompletedChange = viewModel::setReminderCompleted,
         onClearError = viewModel::clearError,
         onDismissRotationWarnings = viewModel::dismissRotationWarnings,
         onSave = {
@@ -201,6 +207,7 @@ internal fun PlantingScreen(
     onShowHarvestDialog: () -> Unit,
     onDismissHarvestDialog: () -> Unit,
     onHarvest: (LocalDate, Boolean) -> Unit,
+    onReminderCompletedChange: (Reminder, Boolean) -> Unit,
     onClearError: () -> Unit,
     onDismissRotationWarnings: () -> Unit,
     onSave: () -> Unit,
@@ -340,6 +347,18 @@ internal fun PlantingScreen(
                             minLines = 2,
                             maxLines = 4,
                         )
+                    }
+                }
+
+                // Fertilizer reminders
+                if (uiState.isEditMode && uiState.reminders.isNotEmpty()) {
+                    item {
+                        SectionCard(title = stringResource(R.string.planting_reminders)) {
+                            ReminderSection(
+                                reminders = uiState.reminders,
+                                onCompletedChange = onReminderCompletedChange,
+                            )
+                        }
                     }
                 }
 
@@ -1234,6 +1253,83 @@ private fun HarvestDialog(
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
             )
             DatePicker(state = datePickerState)
+        }
+    }
+}
+
+@Composable
+private fun ReminderSection(
+    reminders: List<Reminder>,
+    onCompletedChange: (Reminder, Boolean) -> Unit,
+) {
+    val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        reminders.forEach { reminder ->
+            val daysUntil = today.daysUntil(reminder.scheduledDate)
+            val status = when {
+                reminder.isCompleted -> stringResource(R.string.planting_reminder_completed)
+                daysUntil > 0 -> stringResource(R.string.planting_reminder_days_later, daysUntil)
+                daysUntil == 0 -> stringResource(R.string.planting_reminder_today)
+                else -> stringResource(R.string.planting_reminder_days_ago, -daysUntil)
+            }
+            // メッセージの1行目（「〜に追肥をしましょう。」）は欄の見出しと重複するので省く
+            val detail = reminder.message.substringAfter('\n', "")
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                ),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .alpha(if (reminder.isCompleted) 0.5f else 1f),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = stringResource(
+                                    R.string.planting_reminder_date_format,
+                                    reminder.scheduledDate.monthNumber,
+                                    reminder.scheduledDate.dayOfMonth,
+                                ),
+                                style = MaterialTheme.typography.bodyLarge,
+                                textDecoration = if (reminder.isCompleted) TextDecoration.LineThrough else null,
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = status,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (!reminder.isCompleted && daysUntil < 0) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
+                            )
+                        }
+                        if (detail.isNotBlank()) {
+                            Text(
+                                text = detail,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Checkbox(
+                        checked = reminder.isCompleted,
+                        onCheckedChange = { checked -> onCompletedChange(reminder, checked) },
+                    )
+                }
+            }
         }
     }
 }
